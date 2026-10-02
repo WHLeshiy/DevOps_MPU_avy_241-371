@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROYAL AUCTIONS — Элитный Аукционный Дом</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css?v=9999">
+</head>
+<body>
+    <div class="background-ambient">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="navbar">
+        <div class="logo-container">
+            <div class="logo-text-group">
+                <span class="logo-text">ROYAL AUCTIONS</span>
+                <span class="logo-subtext">EST. 1844 • HERITAGE & FINE ART</span>
+            </div>
+        </div>
+        
+        <nav class="nav-links">
+            <button class="nav-btn active" onclick="switchTab('active-lots')">Активные лоты</button>
+            <button class="nav-btn" onclick="switchTab('sales-history')">Отчеты о продажах</button>
+            <button class="nav-btn" id="create-lot-nav-btn" style="display:none;" onclick="openCreateLotModal()">+ Выставить лот</button>
+        </nav>
+
+        <div class="auth-section">
+            <div id="user-profile" class="user-profile" style="display:none;">
+                <span id="user-name" class="user-name">Пользователь</span>
+                <span id="user-role-badge" class="badge">Роль</span>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Выйти</button>
+            </div>
+            <div id="auth-buttons" class="auth-buttons">
+                <button class="btn btn-outline" onclick="openModal('login-modal')">Вход</button>
+                <button class="btn btn-primary" onclick="openModal('register-modal')">Регистрация</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-container">
+        <!-- Hero Section -->
+        <section class="hero-banner">
+            <div class="hero-badge">ИЗЫСКАННЫЕ КОЛЛЕКЦИИ И РАРИТЕТЫ</div>
+            <h1 class="hero-title">Аукционный Дом Высшей Категории</h1>
+            <p class="hero-subtitle">Торги редкими предметами искусства, антиквариатом и элитными коллекциями. Гарантия подлинности и высшего статуса.</p>
+            <div class="hero-stats">
+                <div class="stat-card">
+                    <span class="stat-value" id="total-lots-count">0</span>
+                    <span class="stat-label">Активных раритетов</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="system-status-badge">ONLINE</span>
+                    <span class="stat-label">Статус системы (/health)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toast Notifications Container -->
+        <div id="toast-container" class="toast-container"></div>
+
+        <!-- Tab 1: Active Lots Grid -->
+        <section id="tab-active-lots" class="tab-content active">
+            <div class="section-header">
+                <h2>Каталог шедевров и раритетов</h2>
+                <div class="filter-bar">
+                    <button class="filter-btn active" onclick="filterLots('ALL')">Все</button>
+                    <button class="filter-btn" onclick="filterLots('ACTIVE')">В торгах</button>
+                    <button class="filter-btn" onclick="filterLots('COMPLETED')">Завершенные</button>
+                </div>
+            </div>
+
+            <div id="lots-grid" class="lots-grid">
+                <div class="loading-spinner">Загрузка коллекции лотов...</div>
+            </div>
+        </section>
+
+        <!-- Tab 2: Sales Report & History -->
+        <section id="tab-sales-history" class="tab-content" style="display:none;">
+            <div class="section-header">
+                <h2>Реестр состоявшихся продаж</h2>
+                <p class="sub-header-text">Финансовая отчетность по закрытым торгам</p>
+            </div>
+
+            <div class="glass-card table-container">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>ID Сделки</th>
+                            <th>Лот</th>
+                            <th>Покупатель</th>
+                            <th>Сумма сделки</th>
+                            <th>Дата закрытия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sales-table-body">
+                        <tr><td colspan="5" style="text-align:center;">Загрузка отчетов...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal: Login -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content glass-card">
+            <span class="modal-close" onclick="closeModal('login-modal')">&times;</span>
+            <h3 class="modal-title">Вход в Личный Кабинет</h3>
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Электронная почта</label>
+                    <input type="email" id="login-email" required placeholder="user@example.com" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Пароль</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" class="form-input">
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Войти в систему</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Register -->
+    <div id="register-modal" class="modal">
+        <div class="modal-content glass-card">
+            <span class="modal-close" onclick="closeModal('register-modal')">&times;</span>
+            <h3 class="modal-title">Регистрация Члена Клуба</h3>
+            <form id="register-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>ФИО / Имя участника</label>
+                    <input type="text" id="reg-name" required placeholder="Граф Иван Иванов" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Электронная почта</label>
+                    <input type="email" id="reg-email" required placeholder="user@example.com" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Пароль</label>
+                    <input type="password" id="reg-password" required minlength="4" placeholder="••••••••" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Статус аккаунта</label>
+                    <select id="reg-role" class="form-input">
+                        <option value="buyer">Покупатель (Делает ставки)</option>
+                        <option value="seller">Продавец (Выставляет лоты)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Создать аккаунт</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Create Lot -->
+    <div id="create-lot-modal" class="modal">
+        <div class="modal-content glass-card">
+            <span class="modal-close" onclick="closeModal('create-lot-modal')">&times;</span>
+            <h3 class="modal-title">Выставить Лот на Аукцион</h3>
+            <form id="create-lot-form" onsubmit="handleCreateLot(event)">
+                <div class="form-group">
+                    <label>Наименование лота</label>
+                    <input type="text" id="lot-title" required placeholder="Например: Карманные часы Vacheron Constantin 1890" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label>Описание лота и провенанс</label>
+                    <textarea id="lot-description" rows="3" placeholder="Подробное описание предмета, история и состояние..." class="form-input"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Стартовая цена (₽)</label>
+                        <input type="number" id="lot-start-price" required min="100" step="100" value="5000" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>Мин. шаг ставки (₽)</label>
+                        <input type="number" id="lot-increment" required min="50" step="50" value="500" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Длительность аукциона (часов)</label>
+                    <input type="number" id="lot-duration" required min="1" max="168" value="24" class="form-input">
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Опубликовать лот на торгах</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Place Bid -->
+    <div id="bid-modal" class="modal">
+        <div class="modal-content glass-card">
+            <span class="modal-close" onclick="closeModal('bid-modal')">&times;</span>
+            <h3 class="modal-title">Размещение Ставки</h3>
+            <div id="bid-modal-lot-info" class="bid-modal-info"></div>
+            <form id="bid-form" onsubmit="handlePlaceBid(event)">
+                <input type="hidden" id="bid-lot-id">
+                <div class="form-group">
+                    <label>Ваша ставка (₽)</label>
+                    <input type="number" id="bid-amount" required step="50" class="form-input">
+                    <small id="bid-min-hint" class="hint-text">Минимальная допустимая ставка: ...</small>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Подтвердить и сделать ставку</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
+
