@@ -1,3 +1,4 @@
+
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,3 +8,39 @@ venv/
 .pytest_cache/
 .ruff_cache/
 *.db
+
+# Environment and secrets
+.env
+*.env
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python caches and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+auctions.db
+test_auctions.db
+
+# Backups
+backups/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
