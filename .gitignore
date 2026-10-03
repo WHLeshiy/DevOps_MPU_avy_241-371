@@ -1,3 +1,14 @@
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+*.db
+
 # Environment and secrets
 .env
 *.env
@@ -32,3 +43,4 @@ backups/
 .idea/
 .DS_Store
 Thumbs.db
+
