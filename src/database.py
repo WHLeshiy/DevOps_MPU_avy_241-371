@@ -3,27 +3,25 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 from src.config import settings
 
-# Настройка аргументов подключения для SQLite (разрешаем работу в разных потоках)
-connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
-    connect_args["check_same_thread"] = False
-
-# Движок подключения к базе данных SQLAlchemy
+# Движок SQLAlchemy для PostgreSQL.
+# pool_pre_ping проверяет соединение перед выдачей его из пула и помогает
+# корректно переживать разрывы сетевого соединения с отдельным сервером БД.
 engine = create_engine(
     settings.DATABASE_URL,
-    connect_args=connect_args,
-    echo=False
+    pool_pre_ping=True,
+    echo=False,
 )
 
-# Фабрика сессий базы данных
+# Фабрика сессий базы данных.
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Базовый класс для декларативных моделей SQLAlchemy
+# Базовый класс для декларативных моделей SQLAlchemy.
 Base = declarative_base()
+
 
 def get_db():
     """
-    Генератор зависимости (Dependency) для получения сессии базы данных FastAPI.
+    Генератор зависимости FastAPI для получения сессии PostgreSQL.
     Гарантирует закрытие сессии после выполнения запроса.
     """
     db = SessionLocal()
@@ -32,11 +30,10 @@ def get_db():
     finally:
         db.close()
 
-def init_db():
-    """
-    Инициализация таблиц базы данных в соответствии с моделями SQLAlchemy.
-    """
-    from src.models import Bid, Lot, Sale, User  # noqa: F401
-    Base.metadata.create_all(bind=engine)
-    print("Таблицы базы данных успешно инициализированы!")
 
+def init_db():
+    """Создаёт таблицы PostgreSQL в соответствии с моделями SQLAlchemy."""
+    from src.models import Bid, Lot, Sale, User  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
+    print("Таблицы PostgreSQL успешно инициализированы!")

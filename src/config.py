@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -5,11 +6,9 @@ class Settings(BaseSettings):
     """
     Конфигурация приложения.
 
-    Значения можно задавать через:
-    - системные переменные окружения;
-    - локальный файл .env.
-
-    Если значение отсутствует, используется значение по умолчанию.
+    Значения задаются через системные переменные окружения
+    или локальный файл .env. Строка подключения к БД обязательна
+    и должна указывать на PostgreSQL.
     """
 
     APP_NAME: str = "Auctions Platform API"
@@ -23,7 +22,18 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
-    DATABASE_URL: str = "sqlite:///./auctions.db"
+    DATABASE_URL: str
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def validate_postgresql_url(cls, value: str) -> str:
+        """Запрещает случайный запуск приложения с SQLite или другой СУБД."""
+        if not value.startswith("postgresql+psycopg://"):
+            raise ValueError(
+                "DATABASE_URL должен использовать PostgreSQL через драйвер psycopg: "
+                "postgresql+psycopg://..."
+            )
+        return value
 
     model_config = SettingsConfigDict(
         env_file=".env",

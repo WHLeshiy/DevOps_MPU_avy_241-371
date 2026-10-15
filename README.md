@@ -39,7 +39,8 @@
 - Python 3.12+;
 - FastAPI;
 - SQLAlchemy;
-- SQLite;
+- PostgreSQL;
+- psycopg 3;
 - Pydantic / pydantic-settings;
 - JWT-аутентификация;
 - HTML / CSS / JavaScript;
@@ -127,7 +128,8 @@ SECRET_KEY=change-me
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=1440
 
-DATABASE_URL=sqlite:///./auctions.db
+DATABASE_URL=postgresql+psycopg://auctions_app:CHANGE_ME@DB_SERVER_IP:5432/auctions
+TEST_DATABASE_URL=postgresql+psycopg://auctions_test:CHANGE_ME@127.0.0.1:5432/auctions_test
 ```
 
 Файл `.env` является локальным и не должен попадать в Git.
@@ -137,6 +139,7 @@ DATABASE_URL=sqlite:///./auctions.db
 ### Требования
 
 - Python 3.12+;
+- PostgreSQL;
 - `make`;
 - Git — для командной разработки.
 
@@ -167,7 +170,9 @@ make run
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - Health Check: `http://127.0.0.1:8000/health`
 
-SQLite хранит данные локально в файле `auctions.db`. Файл БД не включается в репозиторий.
+Данные приложения хранятся в PostgreSQL. Адрес сервера, имя БД и учетные данные передаются через `DATABASE_URL`; реальные секреты хранятся только вне репозитория.
+
+Для автотестов используется отдельная PostgreSQL-база из `TEST_DATABASE_URL`. Имя тестовой базы должно оканчиваться на `_test`; тесты очищают ее между запусками.
 
 ## 8. Единый командный интерфейс
 
@@ -284,7 +289,7 @@ docs: document contribution workflow
 - ослаблять CI только ради получения успешного статуса;
 - напрямую вносить функциональные изменения в `main` в обход задачи, рабочей ветки и Pull Request;
 - коммитить `.env`, пароли, токены, ключи и другие секреты;
-- коммитить локальные SQLite-файлы и виртуальное окружение;
+- коммитить дампы PostgreSQL, реальные пароли и виртуальное окружение;
 - скрывать изменения критических файлов от review.
 
 
@@ -333,7 +338,7 @@ git push
 - `.env`;
 - виртуальные окружения;
 - кэш Python и pytest;
-- локальные SQLite БД;
+- локальные дампы и резервные копии PostgreSQL;
 - резервные копии;
 - IDE/OS-файлы.
 
@@ -341,12 +346,11 @@ git push
 
 ```bash
 git status
-git check-ignore -v .env auctions.db
+git check-ignore -v .env
 git ls-files .env
-git ls-files '*.db'
 ```
 
-Команды `git ls-files` для секретов и локальных БД не должны выводить отслеживаемые файлы.
+Команда `git ls-files .env` не должна выводить отслеживаемый файл с секретами.
 
 ## 16. Первая версия
 
@@ -392,7 +396,7 @@ git push origin v0.1.0
 8. `make verify`;
 9. путь изменения `задача → ветка → коммиты → Pull Request → review → merge`;
 10. разрешенный merge conflict;
-11. отсутствие `.env` и локальных БД в репозитории;
+11. отсутствие `.env`, паролей и дампов БД в репозитории;
 12. тег `v0.1.0`;
 13. контрольное небольшое изменение, проведенное через отдельную ветку и Pull Request.
 
