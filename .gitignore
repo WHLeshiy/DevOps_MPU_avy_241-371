@@ -1,17 +1,7 @@
-
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.env
-.pytest_cache/
-.ruff_cache/
-*.db
-
 # Environment and secrets
 .env
 *.env
+!.env.example
 
 # Virtual environments
 .venv/
@@ -28,15 +18,9 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
-# SQLite databases
-*.db
-*.sqlite
-*.sqlite3
-auctions.db
-test_auctions.db
-
-# Backups
+# Local backups and generated artifacts
 backups/
+*.dump
 
 # IDE and OS files
 .vscode/
@@ -44,3 +28,7 @@ backups/
 .DS_Store
 Thumbs.db
 
+# Legacy local SQLite databases
+*.db
+*.sqlite
+*.sqlite3

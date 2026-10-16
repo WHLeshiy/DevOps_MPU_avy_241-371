@@ -15,8 +15,8 @@ def utc_now_naive() -> datetime.datetime:
     """
     Возвращает текущее время UTC без tzinfo.
 
-    SQLite не сохраняет timezone-информацию в DateTime так же,
-    как полноценные серверные СУБД. Поэтому даты, сохраняемые
-    и сравниваемые через SQLite, хранятся как naive UTC.
+    Функция сохранена для совместимости с существующими SQLAlchemy-моделями,
+    если их DateTime-колонки описаны как timestamp without time zone.
+    Все такие значения трактуются приложением как UTC.
     """
     return utc_now().replace(tzinfo=None)
