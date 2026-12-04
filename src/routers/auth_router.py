@@ -32,11 +32,7 @@ def register(
     db: DatabaseSession,
 ):
     """Регистрирует нового пользователя."""
-    existing_user = (
-        db.query(User)
-        .filter(User.email == user_in.email)
-        .first()
-    )
+    existing_user = db.query(User).filter(User.email == user_in.email).first()
 
     if existing_user is not None:
         raise HTTPException(
@@ -67,11 +63,7 @@ def login(
     db: DatabaseSession,
 ):
     """Аутентифицирует пользователя и выдаёт JWT."""
-    user = (
-        db.query(User)
-        .filter(User.email == credentials.email)
-        .first()
-    )
+    user = db.query(User).filter(User.email == credentials.email).first()
 
     if user is None or not verify_password(
         credentials.password,
