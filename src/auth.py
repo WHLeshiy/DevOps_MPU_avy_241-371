@@ -33,7 +33,7 @@ def verify_password(
     hashed_password: str,
 ) -> bool:
     """Проверяет соответствие пароля сохранённому хешу."""
-    return hash_password(plain_password) == hashed_password
+    return hmac.compare_digest(hash_password(plain_password), hashed_password)
 
 
 def create_access_token(
