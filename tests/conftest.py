@@ -54,7 +54,12 @@ def validate_test_database_url(value: str | None, production_url: str | None) ->
         except ArgumentError as exc:
             raise RuntimeError("DATABASE_URL содержит некорректный SQLAlchemy URL") from exc
 
-        if test_url == main_url:
+        # Compare actual destination; credentials or URL query parameters may differ.
+        if (test_url.host, test_url.port or 5432, test_url.database) == (
+            main_url.host,
+            main_url.port or 5432,
+            main_url.database,
+        ):
             raise RuntimeError(
                 "TEST_DATABASE_URL не должен совпадать с DATABASE_URL: "
                 "тесты удаляют и пересоздают таблицы."
@@ -89,8 +94,11 @@ TestingSessionLocal = sessionmaker(
 
 
 @pytest.fixture(scope="function", autouse=True)
-def prepare_database():
-    """Перед каждым тестом создает чистую схему в тестовой PostgreSQL БД."""
+def prepare_database(request):
+    """Non-migration tests get an isolated schema; migration tests manage it themselves."""
+    if request.node.get_closest_marker("migration") or request.node.get_closest_marker("unit"):
+        yield
+        return
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -119,3 +127,13 @@ def client():
     finally:
         test_client.close()
         app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="function")
+def session():
+    """Session bound to the isolated test database."""
+    session = TestingSessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
