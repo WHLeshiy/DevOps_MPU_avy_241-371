@@ -1,69 +1,45 @@
-# PowerShell wrapper for Makefile targets
-param (
-    [Parameter(Position=0)]
-    [string]$Target = "help"
-)
-
-$PYTHON = "py"
-
+# Windows PowerShell equivalent of Makefile targets. Requires PostgreSQL CLI for backup/restore.
+param([Parameter(Position = 0)] [string]$Target = 'help')
+$ErrorActionPreference = 'Stop'
+$Python = if (Test-Path '.venv/Scripts/python.exe') { '.venv/Scripts/python.exe' } else { 'py' }
+function RunPython([string[]]$Arguments) {
+    & $Python @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Python command failed ($LASTEXITCODE): $($Arguments -join ' ')" }
+}
+function DoVerify {
+    New-Item -ItemType Directory -Force reports | Out-Null
+    RunPython @('-m', 'ruff', 'check', 'src/', 'tests/', 'scripts/', 'alembic/')
+    RunPython @('-m', 'ruff', 'format', '--check', 'src/', 'tests/', 'scripts/', 'alembic/')
+    RunPython @('-m', 'bandit', '-r', 'src/', '-ll', '-ii', '-f', 'json', '-o', 'reports/bandit.json')
+    RunPython @('-m', 'pytest', 'tests/', '-v', '--strict-markers', '--junitxml=reports/junit.xml', '--cov=src', '--cov-report=term-missing', '--cov-report=xml:reports/coverage.xml', '--cov-fail-under=40')
+    Write-Host 'LR3 VERIFY: ALL CHECKS PASSED' -ForegroundColor Green
+}
 switch ($Target) {
-    "setup" {
-        Write-Host "==> Настройка окружения..." -ForegroundColor Green
-        & $PYTHON -m pip install --upgrade pip
-        & $PYTHON -m pip install fastapi uvicorn sqlalchemy pydantic "passlib[bcrypt]" pyjwt python-multipart pytest ruff requests
-        Write-Host "==> Окружение успешно настроено!" -ForegroundColor Green
+    'setup' {
+        & py -m venv .venv
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create virtual environment' }
+        $Python = '.venv/Scripts/python.exe'
+        RunPython @('-m', 'pip', 'install', '-r', 'requirements.txt')
     }
-    "run" {
-        Write-Host "==> Запуск веб-сервера Аукционов на http://127.0.0.1:8000..." -ForegroundColor Cyan
-        & $PYTHON -m uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
+    'bootstrap' {
+        & $PSCommandPath setup
+        if ($LASTEXITCODE -ne 0) { throw 'Setup failed' }
+        $Python = '.venv/Scripts/python.exe'
+        RunPython @('-m', 'scripts.validate_config')
+        RunPython @('-m', 'alembic', 'upgrade', 'head')
     }
-    "test" {
-        Write-Host "==> Запуск автоматических тестов (pytest)..." -ForegroundColor Yellow
-        & $PYTHON -m pytest tests/ -v
-    }
-    "quality" {
-        Write-Host "==> Запуск статического анализа качества кода..." -ForegroundColor Blue
-        & $PYTHON -m ruff check src/ tests/
-    }
-    "migrate" {
-        Write-Host "==> Инициализация базы данных..." -ForegroundColor Magenta
-        & $PYTHON -c "from src.database import init_db; init_db()"
-    }
-    "backup" {
-        Write-Host "==> Создание резервной копии базы данных..." -ForegroundColor Gray
-        & $PYTHON -c "import shutil, os, time; os.makedirs('backups', exist_ok=True); shutil.copy('auctions.db', 'backups/auctions_backup.db') if os.path.exists('auctions.db') else print('No DB yet')"
-    }
-    "restore" {
-        Write-Host "==> Восстановление базы данных из бэкапа..." -ForegroundColor Gray
-        & $PYTHON -c "import shutil, os; shutil.copy('backups/auctions_backup.db', 'auctions.db') if os.path.exists('backups/auctions_backup.db') else print('No backup found')"
-    }
-    "verify" {
-        Write-Host "==> Полный набор локальных проверок..." -ForegroundColor Yellow
-        & $PYTHON -m pytest tests/ -v
-        Write-Host "==> ВСЕ ЛОКАЛЬНЫЕ ПРОВЕРКИ УСПЕШНО ПРОЙДЕНЫ!" -ForegroundColor Green
-    }
-    "up" {
-        Write-Host "==> Запуск сервиса..." -ForegroundColor Cyan
-        & $PYTHON -m uvicorn src.main:app --host 127.0.0.1 --port 8000
-    }
-    "down" {
-        Write-Host "==> Остановка окружения завершена." -ForegroundColor Red
-    }
-    "container-check" {
-        Write-Host "==> Контейнерная конфигурация: Готово к интеграции Docker в ЛР2." -ForegroundColor Green
-    }
-    Default {
-        Write-Host "Командный интерфейс проекта (Аукционы):" -ForegroundColor Yellow
-        Write-Host "  .\make.ps1 setup           - первоначальная настройка"
-        Write-Host "  .\make.ps1 run             - локальный запуск"
-        Write-Host "  .\make.ps1 test            - запуск автотестов"
-        Write-Host "  .\make.ps1 quality         - проверка качества кода"
-        Write-Host "  .\make.ps1 migrate         - применение миграций"
-        Write-Host "  .\make.ps1 backup          - бэкап БД"
-        Write-Host "  .\make.ps1 restore         - восстановление БД"
-        Write-Host "  .\make.ps1 verify          - полный набор проверок"
-        Write-Host "  .\make.ps1 up              - запуск окружения"
-        Write-Host "  .\make.ps1 down            - остановка"
-        Write-Host "  .\make.ps1 container-check - проверка контейнеров"
-    }
+    'run' { RunPython @('-m', 'uvicorn', 'src.main:app', '--host', '127.0.0.1', '--port', '8000') }
+    'test' { New-Item -ItemType Directory -Force reports | Out-Null; RunPython @('-m', 'pytest', 'tests/', '-v', '--strict-markers', '--junitxml=reports/junit.xml', '--cov=src', '--cov-report=term-missing', '--cov-report=xml:reports/coverage.xml', '--cov-fail-under=40') }
+    'quality' { RunPython @('-m', 'ruff', 'check', 'src/', 'tests/', 'scripts/', 'alembic/'); RunPython @('-m', 'ruff', 'format', '--check', 'src/', 'tests/', 'scripts/', 'alembic/') }
+    'sast' { New-Item -ItemType Directory -Force reports | Out-Null; RunPython @('-m', 'bandit', '-r', 'src/', '-ll', '-ii', '-f', 'json', '-o', 'reports/bandit.json') }
+    'migrate' { RunPython @('-m', 'alembic', 'upgrade', 'head') }
+    'current' { RunPython @('-m', 'alembic', 'current') }
+    'history' { RunPython @('-m', 'alembic', 'history', '--verbose') }
+    'backup' { RunPython @('-m', 'scripts.db_cli', 'backup') }
+    'restore' { RunPython @('-m', 'scripts.db_cli', 'restore') }
+    'verify' { DoVerify }
+    'up' { throw 'systemd service can only be managed on APP-SRV Linux: sudo systemctl start auctions' }
+    'down' { throw 'systemd service can only be managed on APP-SRV Linux: sudo systemctl stop auctions' }
+    'container-check' { Write-Host 'N/A: deployment for LR2 is without containers.' }
+    default { Write-Host 'Targets: setup bootstrap run test quality sast migrate current history backup restore verify up down container-check' }
 }

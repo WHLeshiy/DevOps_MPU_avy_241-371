@@ -1,0 +1,47 @@
+name: LR3 verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lr3_ci
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: auctions_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lr3_ci -d auctions_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://lr3_ci:local-ci-only@127.0.0.1:5432/auctions_runtime
+      TEST_DATABASE_URL: postgresql+psycopg://lr3_ci:local-ci-only@127.0.0.1:5432/auctions_test
+      SECRET_KEY: ci-placeholder-do-not-use-in-production
+      APP_ENV: testing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install PostgreSQL tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Setup
+        run: make setup
+      - name: Verify
+        run: make verify
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lr3-reports
+          path: reports/
+          if-no-files-found: warn

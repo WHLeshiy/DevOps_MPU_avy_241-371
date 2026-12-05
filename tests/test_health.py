@@ -8,4 +8,3 @@ def test_health_check_returns_200_and_ok(client):
     assert data["status"] == "ok"
     assert "timestamp" in data
     assert data["database"] == "connected"
-

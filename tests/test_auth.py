@@ -94,3 +94,39 @@ def test_get_current_user_with_token(client):
 
     assert response.status_code == 200
     assert response.json()["email"] == "me@example.com"
+
+
+def test_login_rejects_wrong_password_and_me_requires_token(client):
+    user = {
+        "email": "noaccess@example.com",
+        "password": "validpassword",
+        "full_name": "Test",
+        "role": "buyer",
+    }
+    assert client.post("/api/auth/register", json=user).status_code == 201
+    assert (
+        client.post(
+            "/api/auth/login", json={"email": user["email"], "password": "badpassword"}
+        ).status_code
+        == 401
+    )
+    assert client.get("/api/auth/me").status_code == 401
+    assert (
+        client.get(
+            "/api/auth/me", headers={"Authorization": "Bearer invalid.token.value"}
+        ).status_code
+        == 401
+    )
+
+
+def test_invalid_registration_email_and_role(client):
+    base = {
+        "email": "valid@example.com",
+        "password": "password123",
+        "full_name": "Valid",
+        "role": "buyer",
+    }
+    assert (
+        client.post("/api/auth/register", json={**base, "email": "not-an-email"}).status_code == 422
+    )
+    assert client.post("/api/auth/register", json={**base, "role": "root"}).status_code == 422
