@@ -54,6 +54,9 @@ class Lot(Base):
 
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
+    category = Column(
+        String(50), nullable=False, default="other", server_default="other", index=True
+    )
 
     starting_price = Column(Float, nullable=False)
     current_price = Column(Float, nullable=False)

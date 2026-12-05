@@ -4,6 +4,7 @@ let currentUser = null;
 let currentToken = localStorage.getItem("access_token");
 let allLots = [];
 let currentFilter = "ALL";
+let currentCategory = "ALL";
 
 document.addEventListener("DOMContentLoaded", () => {
     checkHealth();
@@ -30,9 +31,12 @@ async function checkHealth() {
         const res = await fetch(`${API_BASE}/health`);
         const data = await res.json();
         const badge = document.getElementById("system-status-badge");
-        if (data.status === "ok") {
+        if (res.ok && data.status === "ok") {
             badge.innerText = "ONLINE";
             badge.style.color = "#ffffff";
+        } else {
+            badge.innerText = "OFFLINE";
+            badge.style.color = "#c93b3b";
         }
     } catch (e) {
         const badge = document.getElementById("system-status-badge");
@@ -184,13 +188,19 @@ function filterLots(status) {
     renderLots();
 }
 
+function filterCategory(value) {
+    currentCategory = value;
+    renderLots();
+}
+
 function renderLots() {
     const grid = document.getElementById("lots-grid");
     grid.innerHTML = "";
 
     const filtered = allLots.filter(lot => {
-        if (currentFilter === "ALL") return true;
-        return lot.status === currentFilter;
+        const statusMatch = currentFilter === "ALL" || lot.status === currentFilter;
+        const categoryMatch = currentCategory === "ALL" || lot.category === currentCategory;
+        return statusMatch && categoryMatch;
     });
 
     if (filtered.length === 0) {
@@ -211,6 +221,7 @@ function renderLots() {
                         ${isCompleted ? 'ЗАВЕРШЕН' : 'В ТОРГАХ'}
                     </span>
                 </div>
+                <p class="lot-description">Категория: ${escapeHtml(lot.category || 'other')}</p>
                 <p class="lot-description">${escapeHtml(lot.description || 'Описание не указано')}</p>
             </div>
             <div>
@@ -277,7 +288,7 @@ function openBidModal(lotId) {
         return;
     }
 
-    const minReq = lot.bids.length > 0 ? lot.current_price + lot.min_bid_increment : lot.starting_price;
+    const minReq = lot.current_price + lot.min_bid_increment;
     document.getElementById("bid-lot-id").value = lot.id;
     document.getElementById("bid-modal-lot-info").innerHTML = `
         <p>Лот: <b>${escapeHtml(lot.title)}</b></p>
@@ -323,6 +334,7 @@ async function handleCreateLot(e) {
     const starting_price = parseFloat(document.getElementById("lot-start-price").value);
     const min_bid_increment = parseFloat(document.getElementById("lot-increment").value);
     const duration_hours = parseInt(document.getElementById("lot-duration").value);
+    const category = document.getElementById("lot-category").value;
 
     try {
         const res = await fetch(`${API_BASE}/api/lots`, {
@@ -331,7 +343,7 @@ async function handleCreateLot(e) {
                 "Content-Type": "application/json",
                 "Authorization": `Bearer ${currentToken}`
             },
-            body: JSON.stringify({ title, description, starting_price, min_bid_increment, duration_hours })
+            body: JSON.stringify({ title, description, starting_price, min_bid_increment, duration_hours, category })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Не удалось создать лот");

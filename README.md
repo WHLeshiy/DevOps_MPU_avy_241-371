@@ -413,3 +413,21 @@ docs/DB_SCHEMA.md
 docs/TZ.md
 ```
 
+
+---
+
+## ЛР №3 — автоматические проверки, миграции и резервное копирование
+
+**Начать с:** [docs/LR3_CHANGES.md](docs/LR3_CHANGES.md) (что сделано), [docs/LR3_DEFENSE.md](docs/LR3_DEFENSE.md) (сценарии защиты), [docs/LR3_GIT_WORKFLOW.md](docs/LR3_GIT_WORKFLOW.md) (разделение на трёх участников и PR) и [docs/QUALITY_POLICY.md](docs/QUALITY_POLICY.md) (запреты на пропуск проверок).
+
+- Python 3.12/3.13, PostgreSQL 15+, клиентские утилиты `pg_dump` и `pg_restore`.
+- `make setup` — создаёт `.venv` и устанавливает версии из `requirements.txt`. Для **новой пустой БД** есть единый сценарий `make bootstrap`: установка + проверка настроек + миграции. Не применять `bootstrap` к старой рабочей БД без процедуры перехода.
+- Перед первым API-запуском нужны `DATABASE_URL`, `SECRET_KEY` и `make migrate`; **создание таблиц при старте Uvicorn отключено**.
+- `TEST_DATABASE_URL` — отдельная `_test` БД. Автотесты её очищают! Никогда не направлять туда рабочую БД.
+- `make verify` — Ruff lint/format, Bandit SAST, pytest, покрытие и XML-отчёты; CI запускает то же самое для PR.
+- Alembic: `make history`, `make current`, `make migrate`; 001 исходная схема, 002 колонка категории, 003 заполнение старых строк + NOT NULL, 004 индекс.
+- `make backup` — архив `pg_dump` в `backups/`; `make restore` — только для отдельной `_demo`/`_test` базы с `RESTORE_DATABASE_URL`, `BACKUP_FILE`, `RESTORE_CONFIRM=YES`.
+- Новая функция: `category` у лотов и фильтрация по категории в UI/API.
+- `make up`/`make down` управляют системной `auctions.service` на Linux; `container-check` явно сообщает N/A, так как этот вариант проекта разворачивается без контейнеров.
+
+Для уже существующей БД из ЛР2 **не выполняйте `make migrate`, пока не подготовлены резервная копия и переход Alembic через проверенный `stamp 001_initial`** — детали в методике защиты.
