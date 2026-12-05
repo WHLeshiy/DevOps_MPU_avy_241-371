@@ -71,7 +71,6 @@ class LotCreate(BaseModel):
     category: Literal["art", "antiques", "electronics", "other"] = "other"
 
 
-
 class LotResponse(BaseModel):
     """Схема ответа с полной информацией о лоте."""
 
