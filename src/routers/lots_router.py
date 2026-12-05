@@ -8,6 +8,7 @@ from src.auth import get_current_user
 from src.database import get_db
 from src.models import Lot, User
 from src.schemas import LotCreate, LotResponse
+from src.services.auction_rules import close_expired_lot
 from src.time_utils import utc_now_naive
 
 router = APIRouter(
@@ -25,29 +26,19 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 )
 def list_lots(
     db: DatabaseSession,
-    status_filter: str | None = Query(
-        None,
-        alias="status",
-    ),
+    status_filter: str | None = Query(None, alias="status"),
+    category: str | None = Query(None),
 ):
     """Возвращает список лотов."""
     query = db.query(Lot)
-
-    if status_filter:
-        query = query.filter(
-            Lot.status == status_filter.upper(),
-        )
 
     lots = query.order_by(
         Lot.created_at.desc(),
     ).all()
 
-    now = utc_now_naive()
     changed = False
-
     for lot in lots:
-        if lot.status == "ACTIVE" and lot.end_time <= now:
-            lot.status = "COMPLETED"
+        if close_expired_lot(lot, db):
             changed = True
 
     if changed:
@@ -56,26 +47,18 @@ def list_lots(
     result = []
 
     for lot in lots:
+        if status_filter and status_filter.upper() != "ALL" and lot.status != status_filter.upper():
+            continue
+        if category and lot.category != category:
+            continue
         response = LotResponse.model_validate(lot)
 
-        response.seller_name = (
-            lot.seller.full_name
-            if lot.seller
-            else "Неизвестен"
-        )
+        response.seller_name = lot.seller.full_name if lot.seller else "Неизвестен"
 
         for bid in response.bids:
-            bidder = (
-                db.query(User)
-                .filter(User.id == bid.bidder_id)
-                .first()
-            )
+            bidder = db.query(User).filter(User.id == bid.bidder_id).first()
 
-            bid.bidder_name = (
-                bidder.full_name
-                if bidder
-                else "Неизвестен"
-            )
+            bid.bidder_name = bidder.full_name if bidder else "Неизвестен"
 
         result.append(response)
 
@@ -92,7 +75,9 @@ def create_lot(
     current_user: CurrentUser,
     db: DatabaseSession,
 ):
-    """Создаёт новый лот."""
+    """Создаёт новый лот (только продавец)."""
+    if current_user.role != "seller":
+        raise HTTPException(status_code=403, detail="Только продавец может создавать лот")
     now = utc_now_naive()
 
     end_time = now + datetime.timedelta(
@@ -102,6 +87,7 @@ def create_lot(
     lot = Lot(
         title=lot_in.title,
         description=lot_in.description,
+        category=lot_in.category,
         starting_price=lot_in.starting_price,
         current_price=lot_in.starting_price,
         min_bid_increment=lot_in.min_bid_increment,
@@ -130,11 +116,7 @@ def get_lot(
     db: DatabaseSession,
 ):
     """Возвращает информацию о лоте."""
-    lot = (
-        db.query(Lot)
-        .filter(Lot.id == lot_id)
-        .first()
-    )
+    lot = db.query(Lot).filter(Lot.id == lot_id).first()
 
     if lot is None:
         raise HTTPException(
@@ -142,33 +124,17 @@ def get_lot(
             detail="Лот с указанным ID не найден",
         )
 
-    now = utc_now_naive()
-
-    if lot.status == "ACTIVE" and lot.end_time <= now:
-        lot.status = "COMPLETED"
-
+    if close_expired_lot(lot, db):
         db.commit()
         db.refresh(lot)
 
     response = LotResponse.model_validate(lot)
 
-    response.seller_name = (
-        lot.seller.full_name
-        if lot.seller
-        else "Неизвестен"
-    )
+    response.seller_name = lot.seller.full_name if lot.seller else "Неизвестен"
 
     for bid in response.bids:
-        bidder = (
-            db.query(User)
-            .filter(User.id == bid.bidder_id)
-            .first()
-        )
+        bidder = db.query(User).filter(User.id == bid.bidder_id).first()
 
-        bid.bidder_name = (
-            bidder.full_name
-            if bidder
-            else "Неизвестен"
-        )
+        bid.bidder_name = bidder.full_name if bidder else "Неизвестен"
 
     return response
