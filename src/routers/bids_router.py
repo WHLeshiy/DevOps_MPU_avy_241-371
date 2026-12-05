@@ -7,6 +7,7 @@ from src.auth import get_current_user
 from src.database import get_db
 from src.models import Bid, Lot, Sale, User
 from src.schemas import BidCreate, BidResponse, SaleResponse
+from src.services.auction_rules import close_expired_lot, minimum_bid_amount
 from src.time_utils import utc_now_naive
 
 router = APIRouter(tags=["Bids and Sales"])
@@ -27,11 +28,7 @@ def place_bid(
     db: DatabaseSession,
 ):
     """Размещает ставку на лот."""
-    lot = (
-        db.query(Lot)
-        .filter(Lot.id == lot_id)
-        .first()
-    )
+    lot = db.query(Lot).filter(Lot.id == lot_id).first()
 
     if lot is None:
         raise HTTPException(
@@ -42,8 +39,8 @@ def place_bid(
     now = utc_now_naive()
 
     if lot.status != "ACTIVE" or lot.end_time <= now:
-        lot.status = "COMPLETED"
-        db.commit()
+        if close_expired_lot(lot, db):
+            db.commit()
 
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -56,13 +53,7 @@ def place_bid(
             detail="Продавец не может делать ставки на собственный лот",
         )
 
-    if lot.bids:
-        min_required_amount = (
-            lot.current_price
-            + lot.min_bid_increment
-        )
-    else:
-        min_required_amount = lot.starting_price
+    min_required_amount = minimum_bid_amount(lot.current_price, lot.min_bid_increment)
 
     if bid_in.amount < min_required_amount:
         raise HTTPException(
@@ -87,28 +78,6 @@ def place_bid(
     db.commit()
     db.refresh(bid)
 
-    existing_sale = (
-        db.query(Sale)
-        .filter(Sale.lot_id == lot.id)
-        .first()
-    )
-
-    if existing_sale is None:
-        sale = Sale(
-            lot_id=lot.id,
-            buyer_id=current_user.id,
-            seller_id=lot.seller_id,
-            final_price=bid_in.amount,
-        )
-
-        db.add(sale)
-
-    else:
-        existing_sale.buyer_id = current_user.id
-        existing_sale.final_price = bid_in.amount
-
-    db.commit()
-
     response = BidResponse.model_validate(bid)
     response.bidder_name = current_user.full_name
 
@@ -123,8 +92,4 @@ def get_sales_report(
     db: DatabaseSession,
 ):
     """Возвращает список сделок."""
-    return (
-        db.query(Sale)
-        .order_by(Sale.closed_at.desc())
-        .all()
-    )
+    return db.query(Sale).order_by(Sale.closed_at.desc()).all()

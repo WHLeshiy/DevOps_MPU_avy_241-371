@@ -1,4 +1,5 @@
 import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -67,12 +68,15 @@ class LotCreate(BaseModel):
     starting_price: float = Field(..., gt=0)
     min_bid_increment: float = Field(100.0, gt=0)
     duration_hours: int = Field(24, gt=0, le=720)
+    category: Literal["art", "antiques", "electronics", "other"] = "other"
+
 
 
 class LotResponse(BaseModel):
     """Схема ответа с полной информацией о лоте."""
 
     id: int
+    category: str
     title: str
     description: str | None
     starting_price: float

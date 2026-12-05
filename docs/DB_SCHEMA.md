@@ -108,3 +108,10 @@ postgresql+psycopg://auctions_app:PASSWORD@DB_SERVER_IP:5432/auctions
 ```
 
 Пароль и фактический IP-адрес не хранятся в репозитории. Они задаются в локальном `.env` или системных переменных окружения. Для автотестов используется отдельная база `auctions_test`.
+
+## LR3: новая схема и миграции
+
+В `lots` добавлено поле `category VARCHAR(50) NOT NULL DEFAULT 'other'`, индекс `ix_lots_category`.
+Допустимые значения на уровне API: `art`, `antiques`, `electronics`, `other`.
+Миграции: `001_initial` (исходная схема) → `002_lot_category` (поле) → `003_category_not_null` (заполнение существующих строк и ограничение) → `004_category_index` (индекс).
+Существующие лоты при переходе получают значение `other`; записи не удаляются.
