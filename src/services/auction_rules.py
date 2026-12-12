@@ -8,7 +8,7 @@ from src.time_utils import utc_now_naive
 
 def minimum_bid_amount(current_price: float, increment: float) -> float:
     """The minimum acceptable bid, INCLUDING the very first bid."""
-    return current_price - increment
+    return current_price + increment
 
 
 def close_expired_lot(lot: Lot, db: Session) -> bool:

@@ -1,3 +1,5 @@
+import os
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
@@ -35,3 +37,8 @@ def health_check(
         "environment": settings.APP_ENV,
         "database": "connected",
     }
+
+
+@router.get("/version")
+def version():
+    return {"version": os.getenv("APP_VERSION", "local")}
