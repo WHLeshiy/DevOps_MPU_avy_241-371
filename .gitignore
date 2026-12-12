@@ -35,3 +35,6 @@ Thumbs.db
 
 # LR3 reports
 reports/
+.layers/
+release.tar
+source.tar

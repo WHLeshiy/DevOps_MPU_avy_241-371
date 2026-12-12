@@ -56,7 +56,7 @@
 - **Ответ 200 OK**:
   ```json
   {
-    "access_token": "eyJhbGciOiJIUzI1Ni...",
+    "access_token": "<JWT>",
     "token_type": "bearer",
     "user": {
       "id": 1,

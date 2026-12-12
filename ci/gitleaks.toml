@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "auction-canary"
+description = "Synthetic acceptance marker"
+regex = '''LAB_SECRET_[A-Z0-9]{24}'''
