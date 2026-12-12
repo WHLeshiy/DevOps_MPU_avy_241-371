@@ -1,10 +1,7 @@
-FROM python:3.13-slim-trixie AS base
+FROM python:3.13-slim-trixie AS checks
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt .
-RUN grep -Ev '^(pytest|pytest-cov|ruff|bandit)==' requirements.txt > /tmp/runtime.txt && python -m pip install --no-cache-dir -r /tmp/runtime.txt
-
-FROM base AS checks
 RUN apt-get update && apt-get install -y --no-install-recommends make postgresql-client && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 COPY src src
@@ -16,7 +13,18 @@ COPY scripts scripts
 ENV PYTHON=python ALEMBIC=alembic
 RUN mkdir reports
 
-FROM base AS release
+FROM python:3.13-alpine AS packages
+COPY requirements.txt /tmp/requirements.txt
+RUN grep -Ev '^(pytest|pytest-cov|ruff|bandit)==' /tmp/requirements.txt > /tmp/runtime.txt \
+    && python -m pip install --only-binary=:all: --no-cache-dir --prefix=/runtime -r /tmp/runtime.txt
+
+FROM python:3.13-alpine AS release
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apk upgrade --no-cache \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip
+COPY --from=packages /runtime/ /usr/local/
 COPY src src
 COPY alembic alembic
 COPY alembic.ini .
