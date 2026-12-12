@@ -90,3 +90,13 @@ jobs:
         run: sh ci/dind.sh publish
       - if: always()
         run: sh ci/dind.sh stop
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_CD == 'true'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/staging.yml
+    with:
+      tag: ${{ github.sha }}
