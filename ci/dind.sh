@@ -19,7 +19,7 @@ fi
 stage=$1
 shift
 docker run --rm --network "container:$id" -v "$id-tls:/certs/client:ro" \
-  -v "$PWD:/lab" -w /lab -e CI_COMMIT_SHA -e BASE_SHA -e CHANGE_SHA -e APPROVED_SHA \
+  -v "$PWD:/lab" -w /lab -e CI_COMMIT_SHA -e BASE_SHA \
   -e DOCKER_HOST=tcp://localhost:2376 -e DOCKER_TLS_VERIFY=1 -e DOCKER_CERT_PATH=/certs/client \
   "$@" docker:28-cli sh -ec '
   git config --global --add safe.directory /lab
@@ -29,6 +29,7 @@ docker run --rm --network "container:$id" -v "$id-tls:/certs/client:ro" \
   done
   docker info >/dev/null
   if [ "$1" = policy ]; then
+    apk add --no-cache python3 py3-yaml
     sh ci/policy.sh
   else
     sh ci/stage.sh "$1"
