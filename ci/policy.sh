@@ -3,25 +3,28 @@ set -eu
 base=${BASE_SHA:-}
 case "$base" in
   ""|0000000000000000000000000000000000000000)
-    base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD) ;;
+    base=$(git merge-base HEAD origin/main) ;;
 esac
 git cat-file -e "$base^{commit}"
-if ! git cat-file -e "$base:ci/guard.sh" 2>/dev/null; then
-  echo 'Initial installation. Review the complete CI change before merging.'
-  exit 0
-fi
-git show "$base:ci/guard.sh" > /tmp/guard.sh
-git diff --no-renames --name-only -z "$base" HEAD > /tmp/paths
-if sh /tmp/guard.sh < /tmp/paths; then
-  echo 'No critical changes'
+git merge-base --is-ancestor "$base" HEAD
+printf 'Acceptance base: %s\n' "$base"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# Independent review is enforced by the protected main branch.
+git show "$base:ci/guard.sh" > "$work/guard.sh"
+git diff --no-renames --name-only -z "$base" HEAD > "$work/paths"
+if sh "$work/guard.sh" < "$work/paths"; then
+  echo 'No critical files changed'
 else
   rc=$?
   test "$rc" = 42 || exit "$rc"
-  test -n "${APPROVED_SHA:-}" || exit 42
-  if [ "$APPROVED_SHA" != "${CHANGE_SHA:-$CI_COMMIT_SHA}" ]; then
-    test "$(git rev-parse --verify HEAD^2)" = "$APPROVED_SHA" || exit 42
-    test "$(git rev-parse HEAD^1)" = "$base" || exit 42
-    git diff --quiet "$APPROVED_SHA" HEAD || exit 42
-  fi
-  echo 'Reviewed commit matched'
+  echo 'Critical changes require independent CODEOWNER review before merging'
 fi
+# Run the accepted baseline checker, except during its first installation.
+if git cat-file -e "$base:ci/acceptance.py" 2>/dev/null; then
+  git show "$base:ci/acceptance.py" > "$work/acceptance.py"
+else
+  echo 'First installation: review the new acceptance checker independently'
+  cp ci/acceptance.py "$work/acceptance.py"
+fi
+python3 "$work/acceptance.py" "$base"

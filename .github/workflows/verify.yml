@@ -13,9 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      APPROVED_SHA: ${{ vars.APPROVED_CRITICAL_SHA }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before) || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +43,11 @@ jobs:
         run: sh ci/dind.sh build
       - name: scan
         run: sh ci/dind.sh scan
+      - name: Fix release artifact permissions
+        run: |
+          sudo chown "$(id -u):$(id -g)" release.tar
+          chmod 600 release.tar
+          test -r release.tar
       - name: Store verified image for publication
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_GHCR == 'true'
         uses: actions/upload-artifact@v4

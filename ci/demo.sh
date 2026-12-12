@@ -17,7 +17,7 @@ case "$1" in
   secret) printf 'LAB_SECRET_%024d\n' 1 > marker.txt ;;
   test) git rm tests/test_bids.py ;;
   rule) sed -i 's/cov-fail-under=40/cov-fail-under=1/' Makefile ;;
-  pipeline) printf '\n# attempt to change pipeline\n' >> .github/workflows/verify.yml ;;
+  pipeline) sed -i '/^      - name: tests$/,+1d' .github/workflows/verify.yml ;;
 esac
 git add -A
 git -c user.name=Lab5 -c user.email=lab5@example.invalid commit -qm "Demo $1"
