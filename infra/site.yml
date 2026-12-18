@@ -1,0 +1,10 @@
+- hosts: all
+  gather_facts: false
+  serial: 1
+  vars:
+    dest: "{{ root_dir }}/{{ profile }}"
+    local_build: "{{ revision.startswith('local-') }}"
+    image_ref: "{{ ('auctions:' if local_build else 'ghcr.io/whleshiy/devops_mpu_avy_241-371:') ~ revision }}"
+  roles:
+    - base
+    - app

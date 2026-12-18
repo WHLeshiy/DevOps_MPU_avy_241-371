@@ -1,0 +1,52 @@
+- name: Create restricted environment directory
+  ansible.builtin.file:
+    path: "{{ dest }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+- name: Write private runtime variables
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ dest }}/.env"
+    mode: '0600'
+  no_log: true
+- name: Render Compose configuration and initialization script
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ dest }}/{{ item }}"
+    mode: '0644'
+  loop: [compose.yaml, init.sh]
+- name: Check image cache
+  ansible.builtin.command: "docker image inspect {{ image_ref }}"
+  register: cached
+  changed_when: false
+  failed_when: cached.rc not in [0,1]
+- name: Build offline-workflow candidate from local source
+  ansible.builtin.command:
+    cmd: "docker build -f infra/Dockerfile --build-arg REVISION={{ revision }} -t {{ image_ref }} ."
+    chdir: "{{ playbook_dir }}/.."
+  when: local_build and cached.rc != 0
+  changed_when: true
+- name: Fetch released image for CD
+  ansible.builtin.command: "docker pull {{ image_ref }}"
+  when: not local_build and cached.rc != 0
+  changed_when: true
+- name: Start database and API and wait for health
+  ansible.builtin.command:
+    cmd: docker compose up -d --wait --wait-timeout 150
+    chdir: "{{ dest }}"
+  register: launch
+  changed_when: "(launch.stderr ~ launch.stdout) is search('(?i)creating|starting|started|created|recreated')"
+- name: Check PostgreSQL and API
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ api_port }}/health"
+  register: health
+  retries: 5
+  delay: 3
+  until: health.status == 200 and health.json.status == 'ok' and health.json.database == 'connected' and health.json.environment == profile
+- name: Check serving revision
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ api_port }}/version"
+  register: version
+  failed_when: version.status != 200 or version.json.version != revision
