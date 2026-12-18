@@ -23,4 +23,5 @@ jobs:
           trap 'docker --config "$config" logout ghcr.io' EXIT
           printf '%s' "$GH_TOKEN" | docker --config "$config" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker pull "ghcr.io/whleshiy/devops_mpu_avy_241-371:$GITHUB_SHA"
-          sudo -n /usr/bin/bash infra/apply.sh staging "$GITHUB_SHA"
+          sudo -n /usr/bin/bash lr8.sh "$GITHUB_SHA"
+          python3 -c 'import os,runpy; runpy.run_path("ci/release.py")["smoke"](os.environ["GITHUB_SHA"], "normal")'
