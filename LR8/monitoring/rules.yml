@@ -1,0 +1,18 @@
+groups:
+  - name: auctions
+    rules:
+      - alert: AuctionApiDown
+        expr: up{job="api"} == 0
+        for: 15s
+        annotations:
+          summary: API недоступен. Проверьте контейнер и порт 8000.
+      - alert: AuctionDatabaseUnavailable
+        expr: auction_ready == 0 and on(instance) up{job="api"} == 1
+        for: 15s
+        annotations:
+          summary: API отвечает, проверьте /health и контейнер PostgreSQL.
+      - alert: LowDiskSpace
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 30s
+        annotations:
+          summary: На корневом разделе осталось менее 15% места.

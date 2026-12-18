@@ -1,0 +1,40 @@
+# Environment and secrets
+.env
+*.env
+!.env.example
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python caches and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local backups and generated artifacts
+backups/
+*.dump
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Legacy local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# LR3 reports
+reports/
+.layers/
+release.tar
+source.tar
