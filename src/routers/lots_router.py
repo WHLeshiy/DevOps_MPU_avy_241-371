@@ -28,6 +28,7 @@ def list_lots(
     db: DatabaseSession,
     status_filter: str | None = Query(None, alias="status"),
     category: str | None = Query(None),
+    max_price: int | None = Query(None, ge=0),
 ):
     """Возвращает список лотов."""
     query = db.query(Lot)
@@ -48,6 +49,8 @@ def list_lots(
 
     for lot in lots:
         if status_filter and status_filter.upper() != "ALL" and lot.status != status_filter.upper():
+            continue
+        if max_price is not None and lot.current_price > max_price:
             continue
         if category and lot.category != category:
             continue

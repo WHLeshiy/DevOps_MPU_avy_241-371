@@ -1,0 +1,27 @@
+name: Apply auction infrastructure
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: read
+concurrency: auctions-staging
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_INFRA == 'true'
+    runs-on: [self-hosted, linux, x64, lr7-isolated]
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pull published revision and apply reviewed roles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          config=$(mktemp -d)
+          trap 'docker --config "$config" logout ghcr.io' EXIT
+          printf '%s' "$GH_TOKEN" | docker --config "$config" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "ghcr.io/whleshiy/devops_mpu_avy_241-371:$GITHUB_SHA"
+          sudo -n /usr/bin/bash lr8.sh "$GITHUB_SHA"
+          python3 -c 'import os,runpy; runpy.run_path("ci/release.py")["smoke"](os.environ["GITHUB_SHA"], "normal")'

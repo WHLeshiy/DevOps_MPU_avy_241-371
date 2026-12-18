@@ -1,3 +1,4 @@
+import logging
 import os
 
 from fastapi import FastAPI, Request
@@ -7,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from src.config import settings
 from src.routers import auth_router, bids_router, health_router, lots_router
+from src.telemetry import SafeServerLog, metrics, observe
 
 # Создание основного приложения FastAPI
 app = FastAPI(
@@ -77,3 +79,9 @@ async def custom_404_handler(request: Request, exc):
     if os.path.exists(index_path):
         return FileResponse(index_path)
     return JSONResponse(status_code=404, content={"detail": "Не найдено"})
+
+
+logging.getLogger("uvicorn.access").disabled = True
+logging.getLogger("uvicorn.error").addFilter(SafeServerLog())
+app.middleware("http")(observe)
+app.get("/metrics", include_in_schema=False)(metrics)

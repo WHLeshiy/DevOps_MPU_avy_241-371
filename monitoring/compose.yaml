@@ -1,0 +1,44 @@
+name: auction-monitor
+services:
+  node:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    mem_limit: 128m
+    command: ['--path.rootfs=/host','--path.procfs=/host/proc','--path.sysfs=/host/sys','--collector.disable-defaults','--collector.cpu','--collector.meminfo','--collector.filesystem']
+    volumes: ['/:/host:ro,rslave']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ['--config.file=/etc/prometheus/prometheus.yml','--storage.tsdb.path=/prometheus','--storage.tsdb.retention.time=24h','--storage.tsdb.retention.size=300MB']
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - storage:/prometheus
+    networks: [default, app]
+    ports: ['127.0.0.1:9090:9090']
+  grafana:
+    image: grafana/grafana:12.3.1
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_PASSWORD:?required}
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /boards/auctions.json
+    ports: ['127.0.0.1:3000:3000']
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/boards:ro
+      - grafana:/var/lib/grafana
+networks:
+  app:
+    external: true
+    name: auctions7-staging_default
+volumes:
+  storage:
+  grafana:
