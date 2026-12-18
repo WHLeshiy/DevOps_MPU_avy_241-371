@@ -1,0 +1,84 @@
+name: Debian staging
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Candidate SHA (blank = main)
+        type: string
+      baseline:
+        description: Optional previous SHA to deploy first and restore on failure
+        type: string
+      drill:
+        description: Mode (rollback without baseline uses local history)
+        type: choice
+        options: [normal, rollback, missing, registry, health, bid]
+        default: normal
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_CD == 'true'
+    environment: staging
+    concurrency:
+      group: auctions-staging
+      cancel-in-progress: false
+    runs-on: [self-hosted, linux, x64, lr6-staging]
+    timeout-minutes: 12
+    env:
+      TAG: ${{ inputs.tag || github.sha }}
+      BASE: ${{ inputs.baseline }}
+      MODE: ${{ inputs.drill || 'normal' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: /home/lr6/stage
+    steps:
+      - name: Check isolated Debian runner
+        run: |
+          set -euo pipefail
+          test "$(id -un)" = lr6
+          test -s staging.env
+          docker compose version
+          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$BASE" || "$BASE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$MODE" =~ ^(normal|rollback|bid|health|registry|missing)$ ]]
+          if [[ "$MODE" == rollback && -n "$BASE" ]]; then
+            test "$BASE" != "$TAG"
+          fi
+      - name: Sign in to GHCR for this job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/lr6.XXXXXXXX")
+          echo "DOCKER_CONFIG=$dir" >> "$GITHUB_ENV"
+          printf '%s' "$GH_TOKEN" | docker --config "$dir" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Deploy baseline
+        if: env.BASE != ''
+        run: python3 -u release.py "$BASE" normal
+      - name: Pull, migrate and check auction
+        id: candidate
+        run: |
+          if [[ "$MODE" == rollback && -z "$BASE" ]]; then
+            python3 -u release.py rollback
+          elif [[ "$MODE" == rollback ]]; then
+            python3 -u release.py "$TAG" normal
+          else
+            python3 -u release.py "$TAG" "$MODE"
+          fi
+      - name: Restore baseline and verify
+        if: always() && !cancelled() && env.BASE != '' && (steps.candidate.outcome == 'failure' || (steps.candidate.outcome == 'success' && env.MODE == 'rollback'))
+        run: python3 -u release.py "$BASE" normal
+      - name: Show state and sign out
+        if: always()
+        run: |
+          if [[ "${DOCKER_CONFIG:-}" == "$RUNNER_TEMP"/lr6.* ]]; then docker logout ghcr.io; fi
+          docker ps -a --filter label=com.docker.compose.project=auctions-staging
+          curl -fsS --max-time 5 http://127.0.0.1:8000/version || true

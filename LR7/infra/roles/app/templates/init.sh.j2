@@ -1,0 +1,7 @@
+# Sourced once by the PostgreSQL entrypoint on an empty data volume.
+psql -v ON_ERROR_STOP=1 -U postgres -d auctions <<'SQL'
+\getenv pass APP_PASSWORD
+CREATE ROLE auction LOGIN PASSWORD :'pass' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO auction;
+SQL

@@ -1,0 +1,102 @@
+name: Auctions CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: DinD verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before) || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .layers
+          key: dind-v1-${{ runner.os }}-${{ hashFiles('Dockerfile', 'requirements.txt') }}
+      - name: Start private Docker daemon
+        run: sh ci/dind.sh start
+      - name: policy
+        run: sh ci/dind.sh policy
+      - name: style
+        run: sh ci/dind.sh style
+      - name: tests
+        run: sh ci/dind.sh tests
+      - name: migrations
+        run: sh ci/dind.sh migrations
+      - name: backup
+        run: sh ci/dind.sh backup
+      - name: security
+        run: sh ci/dind.sh security
+      - name: container
+        run: sh ci/dind.sh container
+      - name: build
+        run: sh ci/dind.sh build
+      - name: scan
+        run: sh ci/dind.sh scan
+      - name: Fix release artifact permissions
+        run: |
+          sudo chown "$(id -u):$(id -g)" release.tar
+          chmod 600 release.tar
+          test -r release.tar
+      - name: Store verified image for publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_GHCR == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: release.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Collect reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ github.run_attempt }}
+          path: reports/
+          retention-days: 7
+      - name: Stop private Docker daemon
+        if: always()
+        run: sh ci/dind.sh stop
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_GHCR == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+      - run: sh ci/dind.sh start
+      - name: Push verified SHA to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: sh ci/dind.sh publish
+      - if: always()
+        run: sh ci/dind.sh stop
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_CD == 'true'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/staging.yml
+    with:
+      tag: ${{ github.sha }}
