@@ -16,7 +16,8 @@ def require(condition, message):
 
 
 def request(path, data=None, token=None):
-    conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=8)
+    port = int(os.environ.get("AUCTION_CHECK_PORT", "8000"))
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"

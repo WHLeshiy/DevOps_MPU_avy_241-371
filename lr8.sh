@@ -7,7 +7,7 @@ install -d -m 700 "$path" "$path/history"
 stamp=$(date +%Y%m%d-%H%M%S)
 bash monitoring/status.sh | tee "$path/history/$stamp-before.txt"
 bash infra/apply.sh staging "${1:-}"
-curl -fsS http://127.0.0.1:8000/metrics | grep '^auction_ready '
+curl -fsS http://127.0.0.1:8002/metrics | grep '^auction_ready '
 cp -R monitoring/. "$path/"
 cd "$path"
 chmod 755 provisioning provisioning/* dashboards

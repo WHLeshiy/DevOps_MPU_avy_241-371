@@ -60,7 +60,7 @@
       #!/bin/sh
       set -eu
       for cmd in iptables ip6tables; do
-        set -- INPUT ! -i lo -p tcp -m multiport --dports 8000,8001,3000,9090,5432,9100,8080 -j DROP
+        set -- INPUT ! -i lo -p tcp -m multiport --dports 8000,8001,8002,3000,9090,5432,9100,8080 -j DROP
         if ! "$cmd" -w -C "$@" 2>/dev/null; then
           "$cmd" -w -I "$@"
           echo added

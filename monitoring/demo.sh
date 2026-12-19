@@ -1,9 +1,10 @@
 #!/bin/bash
 set -euo pipefail
+export AUCTION_CHECK_PORT=8002
 cd "$(dirname "$0")/.."
 api=auctions7-staging-api-1
 db=auctions7-staging-db-1
-url=http://127.0.0.1:8000
+url=http://127.0.0.1:8002
 image=$(docker inspect -f '{{.Config.Image}}' "$api")
 health() { curl --max-time 4 -sS -w ' HTTP %{http_code}\n' "$url/health"; }
 case "${1:-}" in

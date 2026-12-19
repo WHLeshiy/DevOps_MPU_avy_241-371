@@ -10,18 +10,36 @@ jobs:
     runs-on: [self-hosted, linux, x64, lr7-isolated]
     environment: staging
     timeout-minutes: 20
+    env:
+      AUCTION_CHECK_PORT: "8002"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Pull published revision and apply reviewed roles
+      - name: Apply approved staging bundle
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          config=$(mktemp -d)
-          trap 'docker --config "$config" logout ghcr.io' EXIT
-          printf '%s' "$GH_TOKEN" | docker --config "$config" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker pull "ghcr.io/whleshiy/devops_mpu_avy_241-371:$GITHUB_SHA"
-          sudo -n /usr/bin/bash lr8.sh "$GITHUB_SHA"
-          python3 -c 'import os,runpy; runpy.run_path("ci/release.py")["smoke"](os.environ["GITHUB_SHA"], "normal")'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          archive=$(mktemp)
+          trap 'rm -f "$archive"' EXIT
+          git -c tar.umask=0002 archive --format=tar "$GITHUB_SHA" infra monitoring lr8.sh ci/release.py > "$archive"
+          sha256sum "$archive"
+          {
+            printf '%s\n' "$GITHUB_SHA" "$GITHUB_ACTOR" "$GH_TOKEN"
+            cat "$archive"
+          } | sudo -n /usr/local/sbin/auction-apply
+      - name: Check staging version, auction and info
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, runpy
+          release = runpy.run_path("ci/release.py")
+          release["smoke"](os.environ["GITHUB_SHA"], "normal")
+          info = release["request"]("/api/info")
+          if info.get("status") != "ok" or info.get("name") != "Auction Platform":
+              raise SystemExit("Unexpected /api/info")
+          PY
