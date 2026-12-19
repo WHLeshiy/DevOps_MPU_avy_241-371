@@ -25,3 +25,17 @@ def test_version(client, monkeypatch):
 def test_local_version(client, monkeypatch):
     monkeypatch.delenv("APP_VERSION", raising=False)
     assert client.get("/version").json() == {"version": "local"}
+
+
+
+
+
+@pytest.mark.unit
+def test_application_info(client):
+    response = client.get("/api/info")
+    assert response.status_code == 200
+    assert response.json() == {
+        "name": "Auction Platform",
+        "status": "ok",
+        "features": ["lots", "bids", "auth"],
+    }
