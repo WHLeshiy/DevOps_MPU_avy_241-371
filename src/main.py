@@ -48,6 +48,16 @@ app.include_router(auth_router.router)
 app.include_router(lots_router.router)
 app.include_router(bids_router.router)
 
+
+@app.get("/api/info")
+def application_info():
+    return {
+        "name": "Auction Platform",
+        "status": "ok",
+        "features": ["lots", "bids", "auth"],
+    }
+
+
 # Подключение статических файлов веб-интерфейса (SPA)
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
