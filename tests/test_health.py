@@ -27,9 +27,6 @@ def test_local_version(client, monkeypatch):
     assert client.get("/version").json() == {"version": "local"}
 
 
-
-
-
 @pytest.mark.unit
 def test_application_info(client):
     response = client.get("/api/info")
